@@ -5,6 +5,7 @@ import { notifications } from "@/lib/notifications";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { AddQueryDialog } from "@/features/queries/components/AddQueryDialog";
 import { ClearIndexerResults } from "@/features/queries/components/ClearIndexerResults";
 import { QueryFilters } from "@/features/queries/components/QueryFilters";
@@ -103,12 +104,18 @@ function QueryListPage() {
   }
 
   function handleRunSelected() {
+    const toRun = selectedVisible;
     runQueries.mutate(
-      selectedVisible.map((q) => q.id),
+      toRun.map((q) => q.id),
       {
         onSuccess: (data) => {
           notifications.success(`Queued ${data.queued} ${data.queued === 1 ? "query" : "queries"}`);
-          setSelected(new Set());
+          // Clear only what ran; selections hidden by the current filters stay selected.
+          setSelected((prev) => {
+            const next = new Set(prev);
+            for (const q of toRun) next.delete(q.id);
+            return next;
+          });
         },
         onError: (error) =>
           notifications.error(error instanceof ApiError ? error.message : "Failed to run queries"),
@@ -194,15 +201,17 @@ function QueryListPage() {
 
           {filteredQueries.length > 0 && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <label className="flex items-center gap-2 text-sm">
+              <div className="flex items-center gap-2">
                 <Checkbox
+                  id="select-all-queries"
                   checked={allVisibleSelected}
                   indeterminate={selectedVisible.length > 0 && !allVisibleSelected}
                   onCheckedChange={setVisibleSelected}
-                  aria-label={isFiltering ? "Select all matching queries" : "Select all queries"}
                 />
-                {isFiltering ? "Select all matching" : "Select all"}
-              </label>
+                <Label htmlFor="select-all-queries" className="font-normal">
+                  {isFiltering ? "Select all matching" : "Select all"}
+                </Label>
+              </div>
               {selectedVisible.length > 0 && (
                 <>
                   <span className="text-muted-foreground text-sm">

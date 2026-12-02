@@ -452,8 +452,8 @@ def run_query(qid: int):
 @bp.route("/queries/run", methods=["POST"])
 def run_queries():
     """Run several queries now. Unknown ids are skipped; the response says how many were queued."""
-    body = request.get_json(silent=True) or {}
-    ids = body.get("ids")
+    body = request.get_json(silent=True)
+    ids = body.get("ids") if isinstance(body, dict) else None
     if (
         not isinstance(ids, list)
         or not ids

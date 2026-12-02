@@ -2472,7 +2472,7 @@ class TestRunQueries:
 
     @patch.object(worker.work_queue, "submit")
     @pytest.mark.parametrize(
-        "body", [{}, {"ids": []}, {"ids": "1"}, {"ids": ["1"]}, {"ids": [True]}]
+        "body", [{}, {"ids": []}, {"ids": "1"}, {"ids": ["1"]}, {"ids": [True]}, [1, 2, 3], "x", 5]
     )
     def test_rejects_bad_ids(self, mock_submit, client, body):
         assert post_json(client, "/api/queries/run", body).status_code == 400
