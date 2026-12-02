@@ -2453,6 +2453,32 @@ class TestInputValidation:
 # ===========================================================================
 # New-result indication and grabbing
 # ===========================================================================
+class TestRunQueries:
+    @patch.object(worker.work_queue, "submit")
+    def test_runs_selected_queries_in_order(self, mock_submit, client):
+        q1, _q2, q3 = (_insert_query(name=n, query=n) for n in "abc")
+        resp = post_json(client, "/api/queries/run", {"ids": [q3, q1, q3]})
+        assert resp.status_code == 202
+        assert resp.get_json() == {"queued": 2}
+        labels = [c.kwargs["label"] for c in mock_submit.call_args_list]
+        assert labels == [f"run:{q3}", f"run:{q1}"]
+
+    @patch.object(worker.work_queue, "submit")
+    def test_skips_unknown_ids(self, mock_submit, client):
+        qid = _insert_query()
+        resp = post_json(client, "/api/queries/run", {"ids": [qid, 999]})
+        assert resp.get_json() == {"queued": 1}
+        assert mock_submit.call_count == 1
+
+    @patch.object(worker.work_queue, "submit")
+    @pytest.mark.parametrize(
+        "body", [{}, {"ids": []}, {"ids": "1"}, {"ids": ["1"]}, {"ids": [True]}, [1, 2, 3], "x", 5]
+    )
+    def test_rejects_bad_ids(self, mock_submit, client, body):
+        assert post_json(client, "/api/queries/run", body).status_code == 400
+        mock_submit.assert_not_called()
+
+
 class TestMarkSeen:
     def _new(self, qid):
         with db.get_db() as conn:

@@ -124,6 +124,14 @@ export function useRunQuery() {
   });
 }
 
+export function useRunQueries() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: number[]) => queriesApi.runMany(ids),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.queueStatus }),
+  });
+}
+
 export function useSearchPreview() {
   return useMutation({
     mutationFn: (query: string) => queriesApi.searchPreview(query),

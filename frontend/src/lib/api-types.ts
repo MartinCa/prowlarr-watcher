@@ -133,6 +133,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/queries/run": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Run several queries now (interactive priority); unknown ids are skipped */
+    post: operations["runQueries"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/queries/{id}/mark-seen": {
     parameters: {
       query?: never;
@@ -402,6 +419,9 @@ export interface components {
     };
     ClearedCount: {
       cleared: number;
+    };
+    QueuedCount: {
+      queued: number;
     };
     DeletedCount: {
       deleted: number;
@@ -688,6 +708,33 @@ export interface operations {
           "application/json": components["schemas"]["ClearedCount"];
         };
       };
+    };
+  };
+  runQueries: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          ids: number[];
+        };
+      };
+    };
+    responses: {
+      /** @description Accepted */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["QueuedCount"];
+        };
+      };
+      400: components["responses"]["Problem"];
     };
   };
   markQuerySeen: {
