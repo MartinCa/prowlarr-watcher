@@ -4,6 +4,7 @@ import { useState } from "react";
 import { notifications } from "@/lib/notifications";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { MediaTypeIcons } from "@/features/queries/components/MediaTypeBadges";
 import { QueryStatusBadge } from "@/features/queries/components/QueryStatusBadge";
 import { useDeleteQuery, useRunQuery, useUpdateQuery } from "@/features/queries/hooks";
@@ -15,9 +16,13 @@ import { cn } from "cn";
 export function QueryCard({
   query,
   queueState,
+  selected,
+  onSelectedChange,
 }: {
   query: Query;
   queueState: "queued" | "running" | undefined;
+  selected: boolean;
+  onSelectedChange: (selected: boolean) => void;
 }) {
   const updateQuery = useUpdateQuery(query.id);
   const deleteQuery = useDeleteQuery();
@@ -42,6 +47,11 @@ export function QueryCard({
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
+          <Checkbox
+            checked={selected}
+            onCheckedChange={onSelectedChange}
+            aria-label={`Select ${query.name}`}
+          />
           <Link
             to="/queries/$id"
             params={{ id: String(query.id) }}

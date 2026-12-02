@@ -27,6 +27,7 @@ export const queriesApi = {
   grabResult: (qid: number, rid: number) =>
     api.post<{ jobId: string }>(`/queries/${qid}/results/${rid}/grab`),
   run: (id: number) => api.post<void>(`/queries/${id}/run`),
+  runMany: (ids: number[]) => api.post<{ queued: number }>("/queries/run", { ids }),
   queueStatus: () => api.get<QueueStatus>("/queue-status"),
   indexers: () => api.get<{ indexers: Indexer[] }>("/indexers"),
   searchPreview: (query: string) => api.post<{ jobId: string }>("/search-preview", { query }),

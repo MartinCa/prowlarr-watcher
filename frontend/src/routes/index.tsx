@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Search, X } from "lucide-react";
+import { Play, Search, X } from "lucide-react";
 import { useState } from "react";
 import { notifications } from "@/lib/notifications";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { AddQueryDialog } from "@/features/queries/components/AddQueryDialog";
 import { ClearIndexerResults } from "@/features/queries/components/ClearIndexerResults";
@@ -14,7 +15,12 @@ import {
   type QueryFilterState,
 } from "@/features/queries/filters";
 import { QueryCard } from "@/features/queries/components/QueryCard";
-import { useMarkAllSeen, useQueries, useQueueStatus } from "@/features/queries/hooks";
+import {
+  useMarkAllSeen,
+  useQueries,
+  useQueueStatus,
+  useRunQueries,
+} from "@/features/queries/hooks";
 import { useSettings } from "@/features/settings/hooks";
 import { ApiError } from "@/lib/api";
 import type { Query } from "@/lib/types";
@@ -53,6 +59,8 @@ function QueryListPage() {
   const settings = useSettings();
   const queueStatus = useQueueStatus();
   const markAllSeen = useMarkAllSeen();
+  const runQueries = useRunQueries();
+  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<QueryFilterState>(NO_FILTERS);
 
@@ -69,6 +77,44 @@ function QueryListPage() {
   );
   const isFiltering = search.trim().length > 0 || hasActiveFilter(filters);
   const totalNew = queries.data.reduce((sum, q) => sum + q.newCount, 0);
+  // Only what is visible counts: a selection made before narrowing the filters must not run hidden queries.
+  const selectedVisible = filteredQueries.filter((q) => selected.has(q.id));
+  const allVisibleSelected =
+    filteredQueries.length > 0 && selectedVisible.length === filteredQueries.length;
+
+  function setVisibleSelected(checked: boolean) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const q of filteredQueries) {
+        if (checked) next.add(q.id);
+        else next.delete(q.id);
+      }
+      return next;
+    });
+  }
+
+  function setOneSelected(id: number, checked: boolean) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  function handleRunSelected() {
+    runQueries.mutate(
+      selectedVisible.map((q) => q.id),
+      {
+        onSuccess: (data) => {
+          notifications.success(`Queued ${data.queued} ${data.queued === 1 ? "query" : "queries"}`);
+          setSelected(new Set());
+        },
+        onError: (error) =>
+          notifications.error(error instanceof ApiError ? error.message : "Failed to run queries"),
+      },
+    );
+  }
 
   function handleMarkAllSeen() {
     markAllSeen.mutate(undefined, {
@@ -146,6 +192,31 @@ function QueryListPage() {
 
           <QueryFilters value={filters} onChange={setFilters} />
 
+          {filteredQueries.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={allVisibleSelected}
+                  indeterminate={selectedVisible.length > 0 && !allVisibleSelected}
+                  onCheckedChange={setVisibleSelected}
+                  aria-label={isFiltering ? "Select all matching queries" : "Select all queries"}
+                />
+                {isFiltering ? "Select all matching" : "Select all"}
+              </label>
+              {selectedVisible.length > 0 && (
+                <>
+                  <span className="text-muted-foreground text-sm">
+                    {selectedVisible.length} selected
+                  </span>
+                  <Button size="sm" disabled={runQueries.isPending} onClick={handleRunSelected}>
+                    <Play className="size-4" />
+                    Run selected
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
+
           {filteredQueries.length === 0 ? (
             <div className="text-muted-foreground flex flex-col items-center justify-center gap-3 py-16 text-center text-sm">
               <p>
@@ -164,6 +235,8 @@ function QueryListPage() {
                   key={q.id}
                   query={q}
                   queueState={queueStatus.data?.queries[String(q.id)]}
+                  selected={selected.has(q.id)}
+                  onSelectedChange={(checked) => setOneSelected(q.id, checked)}
                 />
               ))}
             </div>

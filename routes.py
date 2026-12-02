@@ -426,15 +426,7 @@ def clear_indexer_results():
     return jsonify({"deleted": cur.rowcount})
 
 
-@bp.route("/queries/<int:qid>/run", methods=["POST"])
-def run_query(qid: int):
-    with get_db() as conn:
-        row = conn.execute(
-            "SELECT query, cron, excluded_indexers FROM queries WHERE id=?", (qid,)
-        ).fetchone()
-    if not row:
-        return problem(404, "Query not found")
-
+def _submit_run(qid: int, row) -> None:
     cron_expr = row["cron"] or get_setting("default_cron", "0 * * * *")
     work_queue.submit(
         query=row["query"],
@@ -443,7 +435,49 @@ def run_query(qid: int):
         priority=Priority.HIGH,
         callback=lambda job, _qid=qid, _cron=cron_expr: process_query_result(_qid, _cron, job),
     )
+
+
+@bp.route("/queries/<int:qid>/run", methods=["POST"])
+def run_query(qid: int):
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT query, cron, excluded_indexers FROM queries WHERE id=?", (qid,)
+        ).fetchone()
+    if not row:
+        return problem(404, "Query not found")
+    _submit_run(qid, row)
     return "", 202
+
+
+@bp.route("/queries/run", methods=["POST"])
+def run_queries():
+    """Run several queries now. Unknown ids are skipped; the response says how many were queued."""
+    body = request.get_json(silent=True) or {}
+    ids = body.get("ids")
+    if (
+        not isinstance(ids, list)
+        or not ids
+        or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids)
+    ):
+        return problem(
+            400, "Validation failed", errors={"ids": ["ids must be a non-empty list of integers"]}
+        )
+    unique_ids = list(dict.fromkeys(ids))
+    with get_db() as conn:
+        rows = {
+            r["id"]: r
+            for r in conn.execute(
+                "SELECT id, query, cron, excluded_indexers FROM queries"
+                f" WHERE id IN ({','.join('?' * len(unique_ids))})",
+                unique_ids,
+            ).fetchall()
+        }
+    queued = 0
+    for qid in unique_ids:  # keep the caller's order so the queue drains as displayed
+        if qid in rows:
+            _submit_run(qid, rows[qid])
+            queued += 1
+    return jsonify({"queued": queued}), 202
 
 
 # ---------------------------------------------------------------------------
