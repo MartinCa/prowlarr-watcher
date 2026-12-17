@@ -763,7 +763,7 @@ class TestWorkQueue:
         worker_thread.start()
 
         for _ in range(50):
-            if (job.status in ("done", "error") and callback.called) or job.status == "error":
+            if (job.status in ("done", "error") and callback.call_count) or job.status == "error":
                 break
             time.sleep(0.05)
 
